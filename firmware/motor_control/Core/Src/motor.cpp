@@ -1,6 +1,9 @@
 #include "config.h"
 #include "motor.h"
 #include "can_comm.h"
+#include "motor_telemetry.h"
+#include "latency.h"
+#include <Arduino.h>
 
 bool motor_set_speed(uint16_t can_id, int rpm) {
     // 속도 제한
@@ -27,7 +30,12 @@ bool motor_set_speed(uint16_t can_id, int rpm) {
 
     data[4] = sum & 0xFF;
 
-    return can_send(can_id, data, 5);
+    const bool measuring = latency_enabled();
+    const uint32_t begin = measuring ? micros() : 0;
+    const bool ok = can_send(can_id, data, 5);
+    if (measuring) latency_can(can_id, rpm, begin, micros(), ok);
+    if (ok) telemetry_target(can_id, rpm);
+    return ok;
 }
 
 bool motor_stop(uint16_t can_id) {

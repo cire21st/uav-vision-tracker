@@ -2,6 +2,16 @@ import serial
 import pygame
 import time
 from vision_input import VisionInput
+import argparse
+from pathlib import Path
+from latency_logger import LatencyLogger
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--port', default='COM7')
+parser.add_argument('--latency-csv', type=Path)
+parser.add_argument('--scenario', default='auto')
+parser.add_argument('--notes', default='', help='Load, supply voltage, environment and other trial conditions')
+args = parser.parse_args()
 
 pygame.init()
 pygame.joystick.init()
@@ -15,7 +25,7 @@ if pygame.joystick.get_count() > 0:
     print("Connected:", joystick.get_name())
 
 # Serial Communication
-ser = serial.Serial("COM7", 115200, timeout=0, write_timeout=0.2)
+ser = serial.Serial(args.port, 115200, timeout=0, write_timeout=0.2)
 time.sleep(3)
 
 screen = pygame.display.set_mode((500, 250))
@@ -24,7 +34,13 @@ font = pygame.font.SysFont("Arial", 24)
 
 mode = "PC"
 running = True
-vision = VisionInput()
+latency = None
+if args.latency_csv:
+    latency = LatencyLogger(args.latency_csv, ser, dict(port=args.port, baud=115200, control_hz=20,
+                            scenario=args.scenario, notes=args.notes, vision_dir='C:/comet/uav-tracker-test'))
+    ser.write(b'L,1\nT,1\n')
+vision = VisionInput(latency=latency)
+previous_mode = mode
 
 
 # Vision Data
@@ -88,6 +104,8 @@ try:
 
         # Default: IDLE
         data = "I"
+        vision_meta = None
+        scenario = mode.lower()
 
         if mode == "AUTO" or pygame.key.get_focused():
 
@@ -119,19 +137,32 @@ try:
 
             # Auto Mode
             elif mode == "AUTO":
-                result = get_vision_data()
+                sample = vision.read(with_metadata=True) if latency else None
+                result = sample[0] if sample else (None if latency else get_vision_data())
+                if sample:
+                    vision_meta = sample[1]
+                    vision_meta['selected_ns'] = time.perf_counter_ns()
                 if result is not None:
                     deltaX, deltaY, flag = result
                     data = f"A,{deltaX},{deltaY},{flag}"
+                    scenario = "normal_tracking" if flag else "target_lost"
+                else:
+                    scenario = "vision_stale"
 
         # Serial Transmission
-        ser.write(f"{data}\n".encode())
+        if mode != previous_mode:
+            scenario = 'mode_transition'
+        previous_mode = mode
+        if latency:
+            latency.send(data, args.scenario if args.scenario != 'auto' else scenario, vision_meta)
+        else:
+            ser.write(f"{data}\n".encode())
 
         if shot_requested and mode in ("PC", "MANUAL", "AUTO"):
             ser.write(b"X\n")
 
         # Show Arduino mode changes and CAN results without blocking pygame.
-        if ser.in_waiting:
+        if not latency and ser.in_waiting:
             response = ser.read(ser.in_waiting)
             print(response.decode("utf-8", errors="replace"), end="", flush=True)
 
@@ -163,6 +194,12 @@ finally:
     finally:
         try:
             vision.close()
+            if latency:
+                time.sleep(0.2)  # drain final command/cancellation records with RX thread active
+                try:
+                    ser.write(b'T,0\nL,0\n')
+                finally:
+                    latency.close()
         finally:
             ser.close()
             pygame.quit()

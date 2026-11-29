@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "can_comm.h"
+#include "latency.h"
 
 MCP_CAN CAN(CAN_CS_PIN);
 
@@ -43,8 +44,10 @@ bool can_send(uint16_t id, uint8_t* data, uint8_t len) {
 
     byte result = CAN.sendMsgBuf(id, 0, len, buffer);
 
-    Serial.print("CAN TX result: ");
-    Serial.println(result);
+    if (!latency_enabled()) {
+        Serial.print("CAN TX result: ");
+        Serial.println(result);
+    }
 
     // Read-only bus diagnostics, limited to once per second on failures.
     static unsigned long last_diagnostic = 0;

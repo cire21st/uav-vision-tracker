@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 import threading
 import time
+import uuid
+import sys
 
 
 VISION_DIR = Path("C:/comet/uav-tracker-test")
@@ -15,7 +17,7 @@ VISION_CAMERA = 1
 class VisionInput:
     def __init__(
         self, project_dir=VISION_DIR, python_path=None, timeout=1.0,
-        camera=VISION_CAMERA,
+        camera=VISION_CAMERA, latency=None,
     ):
         self.project_dir = Path(project_dir)
         self.python_path = Path(python_path) if python_path else (
@@ -23,6 +25,9 @@ class VisionInput:
         )
         self.timeout = timeout
         self.camera = camera
+        self.latency = latency
+        self.metadata = None
+        self.session = None
         self.process = None
         self.latest = None
         self.updated_at = 0.0
@@ -37,6 +42,7 @@ class VisionInput:
             self.latest = None
             self.updated_at = 0.0
 
+        self.session = uuid.uuid4().hex
         # No --serial: control.py is the sole owner of the Arduino COM port.
         process = subprocess.Popen(
             [
@@ -50,7 +56,7 @@ class VisionInput:
             text=True,
             encoding="utf-8",
             errors="replace",
-            env=dict(os.environ, PYTHONIOENCODING="utf-8"),
+            env=dict(os.environ, PYTHONIOENCODING="utf-8", UAV_LATENCY="1" if self.latency else "0"),
         )
         self.process = process
         self.reader = threading.Thread(
@@ -60,11 +66,21 @@ class VisionInput:
 
     def _receive(self, process):
         locked_id = None
+        shared_clock = False
 
         with process.stdout:
             for line in process.stdout:
+                received = time.perf_counter_ns()
                 try:
                     frame = json.loads(line)
+                    if self.latency and isinstance(frame, dict) and frame.get('event') == 'latency_config':
+                        shared_clock = (sys.platform == 'win32' and sys.version_info >= (3, 10) and
+                                        tuple(frame.get('python_version', [])) >= (3, 10) and
+                                        frame.get('clock', {}).get('monotonic') is True and
+                                        frame.get('clock', {}).get('implementation') ==
+                                        time.get_clock_info('perf_counter').implementation)
+                        self.latency.emit('vision_config', config=frame, shared_clock=shared_clock)
+                        continue
                     if not isinstance(frame, dict) or "objects" not in frame:
                         continue
 
@@ -93,18 +109,23 @@ class VisionInput:
                         if self.process is process:
                             self.latest = values
                             self.updated_at = time.monotonic()
+                            self.metadata = dict(session=self.session, frame_id=frame.get("frame"),
+                                                 received_ns=received, stored_ns=time.perf_counter_ns(),
+                                                 timing=frame.get("timing"), shared_clock=shared_clock)
+                            if self.latency:
+                                self.latency.emit('vision', **self.metadata)
                 except (ValueError, KeyError, TypeError, OverflowError):
                     # Ignore ordinary YOLO output and malformed JSON frames.
                     continue
 
-    def read(self):
+    def read(self, with_metadata=False):
         if self.process is None or self.process.poll() is not None:
             return None
 
         with self.lock:
             if time.monotonic() - self.updated_at > self.timeout:
                 return None
-            return self.latest
+            return (self.latest, dict(self.metadata or {})) if with_metadata else self.latest
 
     def close(self):
         process = self.process

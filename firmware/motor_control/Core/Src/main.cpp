@@ -8,6 +8,8 @@
 #include "pc.h"
 #include "shot_motor.h"
 #include "auto.h"
+#include "motor_telemetry.h"
+#include "latency.h"
 
 enum ControlMode {
     IDLE,
@@ -74,19 +76,22 @@ void handle_command(ControlMode new_mode, int x, int y, int flag = 1) {
 
     set_mode(new_mode);
 
-    if (stop_pending) return;
-    if (mode == IDLE) return;
+    if (stop_pending) { latency_status(2); return; }
+    if (mode == IDLE) { latency_status(3); return; }
 
     // AUTO는 전달받은 오차값으로 바로 추적
     if (mode == AUTO) {
         if (!auto_control(int16_t(x), int16_t(y), flag)) {
+            latency_status(6);
             request_stop();
         } else {
             armed = true;
+            latency_status(1);
         }
         return;
     }
 
+    latency_status(4);
     // Neutral Position Check
     if (!armed) {
         bool neutral = (mode == PC && x == 'x') ||
@@ -102,7 +107,7 @@ void handle_command(ControlMode new_mode, int x, int y, int flag = 1) {
     }
 
     // Skip Identical Commands
-    if (x == prev_x && y == prev_y) return;
+    if (x == prev_x && y == prev_y) { latency_status(5); return; }
 
     bool success = false;
 
@@ -119,6 +124,7 @@ void handle_command(ControlMode new_mode, int x, int y, int flag = 1) {
             return;
     }
 
+    latency_status(success ? 1 : 6);
     if (success) {
         prev_x = x;
         prev_y = y;
@@ -134,6 +140,22 @@ void handle_vision_error(int16_t dx, int16_t dy, int flag) {
 
 // Serial Data Parsing
 void process_command(char* data) {
+    if (strcmp(data, "L,1") == 0 || strcmp(data, "L,0") == 0) {
+        latency_enable(data[2] == '1');
+        return;
+    }
+    // Explicit stop must bypass arming and duplicate-command suppression.
+    if (strcmp(data, "STOP") == 0) {
+        last_rx = millis();
+        request_stop();
+        service_stop();
+        Serial.println(stop_pending ? "ACK,STOP,CAN_TX_FAILED" : "ACK,STOP,CAN_TX_OK");
+        return;
+    }
+    if (strcmp(data, "T,1") == 0 || strcmp(data, "T,0") == 0) {
+        telemetry_enable(data[2] == '1');
+        return;
+    }
     if (strncmp(data, "P,", 2) == 0 &&
         strlen(data) == 3) {
 
@@ -207,7 +229,20 @@ void serial_receive() {
             buffer[index] = '\0';
 
             if (!overflow) {
-                process_command(buffer);
+                const uint32_t received = micros();
+                char* command = buffer;
+                bool traced = false;
+                if (latency_enabled() && strncmp(buffer, "L,", 2) == 0) {
+                    char* end;
+                    unsigned long seq = strtoul(buffer + 2, &end, 10);
+                    if (end != buffer + 2 && *end == ',' && seq > 0 && seq <= 65535UL) {
+                        command = end + 1;
+                        latency_begin((uint16_t)seq, received);
+                        traced = true;
+                    }
+                }
+                process_command(command);
+                if (traced) latency_end();
             }
 
             index = 0;
@@ -255,6 +290,10 @@ void loop() {
     service_stop();
 
     serial_receive();
+
+    telemetry_update();
+
+    latency_service();
 
     service_stop();
 }
