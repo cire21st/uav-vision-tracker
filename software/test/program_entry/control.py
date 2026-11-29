@@ -1,10 +1,10 @@
 import serial
 import pygame
 import time
-from vision_input import VisionInput, VISION_DIR
+from software.test.program_entry.vision_input import VisionInput
 import argparse
 from pathlib import Path
-from latency_logger import LatencyLogger
+from software.test.logger.latency_logger import LatencyLogger
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--port', default='COM7')
@@ -37,7 +37,7 @@ running = True
 latency = None
 if args.latency_csv:
     latency = LatencyLogger(args.latency_csv, ser, dict(port=args.port, baud=115200, control_hz=20,
-                            scenario=args.scenario, notes=args.notes, vision_dir=str(VISION_DIR)))
+                            scenario=args.scenario, notes=args.notes, vision_dir=str(Path(__file__).resolve().parents[3] / 'software' / 'vision')))
     ser.write(b'L,1\nT,1\n')
 vision = VisionInput(latency=latency)
 previous_mode = mode

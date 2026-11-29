@@ -1,5 +1,5 @@
 import unittest
-from uav_tracker.geometry import Detection, pick_target, to_control_values
+from software.vision.uav_tracker.geometry import Detection, pick_target, to_control_values
 
 
 class CoordinatesTest(unittest.TestCase):

@@ -10,7 +10,7 @@ import sys
 import threading
 import time
 
-from vision_input import VISION_CAMERA, VISION_DIR
+from software.test.program_entry.vision_input import VISION_CAMERA, VISION_DIR
 
 
 def close_serial(ser, send_stop=True):
@@ -86,14 +86,13 @@ def main():
     parser.add_argument('--camera', type=int, default=VISION_CAMERA)
     parser.add_argument('--vision-dir', type=Path, default=VISION_DIR)
     args = parser.parse_args()
-    sys.path.insert(0, str(args.vision_dir))
 
     import cv2
     import numpy as np
     import serial
-    from uav_tracker.camera import Camera
-    from uav_tracker.display import draw
-    from uav_tracker.geometry import pick_target, to_control_values
+    from software.vision.uav_tracker.camera import Camera
+    from software.vision.uav_tracker.display import draw
+    from software.vision.uav_tracker.geometry import pick_target, to_control_values
 
     # pygame is optional and is used only for Xbox input, without a second window.
     try:
@@ -112,7 +111,7 @@ def main():
     user32.GetForegroundWindow.restype = ctypes.c_void_p
     try:
         def load_detector():
-            from uav_tracker.detector import Detector
+            from software.vision.uav_tracker.detector import Detector
             return Detector(str(args.vision_dir / 'models/best.pt'), 'track',
                             'bytetrack.yaml', 0.5, 640, 'cpu', None)
 

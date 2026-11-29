@@ -9,7 +9,7 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from control_overlay_v2 import RecordedCamera, make_sample, review_recording, save_json
+from software.test.program_entry.control_overlay_v2 import RecordedCamera, make_sample, review_recording, save_json
 
 
 class OverlayV2Tests(unittest.TestCase):

@@ -43,10 +43,11 @@ class LatencyLogger:
         except (OSError, subprocess.CalledProcessError):
             pass
         # Keep source identity for dirty worktrees and the separately located Vision app.
-        source_root = Path(__file__).resolve().parents[1]
+        project_root = Path(__file__).resolve().parents[3]
+        source_root = project_root / 'firmware' / 'motor_control'
         vision_root = Path(conditions.get('vision_dir', '.'))
         paths = list((source_root / 'Core').rglob('*.cpp')) + list((source_root / 'Core').rglob('*.h'))
-        paths += list((source_root / 'Python').glob('*.py')) + [source_root / 'platformio.ini']
+        paths += list((project_root / 'software' / 'test').rglob('*.py')) + [source_root / 'platformio.ini']
         paths += list((vision_root / 'uav_tracker').glob('*.py'))
         self.metadata['source_sha256'] = {
             str(p.resolve()): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths if p.is_file()}

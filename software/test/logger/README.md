@@ -22,11 +22,11 @@ dependencies and pyserial. This script does not import the dashboard, pygame,
 Pillow, plotting code, or a video writer. It opens no preview window.
 
 ```powershell
-.\software\vision\.venv\Scripts\python.exe firmware/motor_control/Python/record_latency.py --camera 1 --port COM7 --seconds 60
+python -m software.test.logger.record_latency --camera 1 --port COM7 --seconds 60
 ```
 
 It runs calibrated AUTO tracking directly and prints its CSV path. Ctrl+C stops
-the take and requests motor stop. Use `--csv recordings/headless01.csv` for a
+the take and requests motor stop. Use `--csv software/test/logger/_logs/20261129_120000/20261129_120000.csv` for a
 specific new file. The target control rate is 20 Hz on a dedicated main loop;
 capture, inference, RX and CSV writing use separate threads. Python/OS timing
 is not hard real-time. Overdue ticks are logged and skipped rather than sent
@@ -49,7 +49,7 @@ IDLE; results are never relabeled fresh to keep the motors running.
 For repeatable motor feedback samples without camera/inference:
 
 ```powershell
-python firmware/motor_control/Python/record_latency.py --mode response --port COM7 --trials 10 --direction d
+python -m software.test.logger.record_latency --mode response --port COM7 --trials 10 --direction d
 ```
 
 Response mode now performs small reciprocating motion with the existing M
@@ -59,7 +59,7 @@ by a final rest. `--direction a/d` selects pan and the initial sign; `w/s`
 selects tilt. No firmware change is required.
 
 ```powershell
-python firmware/motor_control/Python/record_latency.py --mode response --port COM7 --trials 10 --move-rpm 5 --move-seconds 0.15
+python -m software.test.logger.record_latency --mode response --port COM7 --trials 10 --move-rpm 5 --move-seconds 0.15
 ```
 
 The inverse manual cubic mapping converts requested RPM to joystick input;
@@ -80,14 +80,14 @@ measurements. Analyze the CSV separately after recording.
 For the original dashboard UI (recommended for existing dashboard users):
 
 ```powershell
-python firmware/motor_control/Python/control_dashboard.py --port COM7 --latency
+python -m software.test.program_entry.control_dashboard --port COM7 --latency
 ```
 
 Upload the `uno` firmware below once before using measurement. `--latency`
 saves `latency.csv` and metadata beside the dashboard's existing raw video and
 session files, under its timestamped recording directory. The terminal prints
 the full CSV path; the dashboard displays `LATENCY REC`. Analyze that CSV with
-`analyze_latency.py` below. Alternatively, use `--latency-csv recordings/run01.csv`
+`analyze_latency.py` below. Alternatively, use `--latency-csv software/test/logger/_logs/20261129_120000/20261129_120000.csv`
 to select an explicit filename. Measurement remains OFF without either flag.
 Existing calibration, mode controls, shot handling, video and review UI remain
 available. `--scenario` and `--notes` also work in the dashboard.
@@ -106,8 +106,8 @@ From the repository root, close other COM7 users first:
 
 ```powershell
 pio run -d firmware/motor_control -e uno -t upload
-python firmware/motor_control/Python/control.py --port COM7 --latency-csv recordings/run01.csv
-python firmware/motor_control/Python/analyze_latency.py recordings/run01.csv
+python -m software.test.program_entry.control --port COM7 --latency-csv software/test/logger/_logs/20261129_120000/20261129_120000.csv
+python -m software.test.logger.analyze_latency software/test/logger/_logs/20261129_120000/20261129_120000.csv
 ```
 
 The first command uploads firmware. It was built locally; hardware upload and
@@ -134,21 +134,22 @@ Use a fresh filename for every take. IDs are not reused within a CSV; after
 65,535 commands (~54 minutes at 20 Hz), restart the recording. The CSV and its
 `.metadata.json` file together define a run. Do not concatenate raw runs.
 
-## Integrated Vision dependency
+## 비전 의존성과 실행 경로
 
-`vision_input.py` runs this repository's `software/vision/main.py`. The vision
-code, model and tests are included; install its dependencies as described in
-`software/vision/README.md`. Paths are resolved relative to the repository.
-The latency instrumentation from `Python/vision_latency.patch` is already
-included in `software/vision/uav_tracker/app.py`; do not reapply the patch.
-The controller sets
-`UAV_LATENCY=1` only during measurement. The Vision app emits timestamps and
-camera/model/runtime configuration. Timing is null when disabled. Model hash,
-source hashes, main worktree status, Python/clock identity, reported camera
-settings, and package versions are recorded. Reported camera FPS is not an
-independent measurement of exposure rate. Record the test load, supply voltage,
-gearing, lighting, target motion, and environmental conditions in the run notes.
-Pass `--notes "..."` to save these conditions in the metadata file.
+비전 코드는 같은 저장소의 `software/vision/`에서 가져옵니다. 별도 저장소나 별도 가상환경을 요구하지 않습니다.
+`vision_input.py`의 자식 프로세스는 `sys.executable`을 사용하며, 프로젝트 루트에서 `software.vision.main` 모듈을 실행합니다.
+`--vision-dir`는 모델 파일이 있는 비전 디렉터리를 지정합니다. Python 구현은 저장소의 `software.vision.uav_tracker`를 사용합니다.
+
+루트 가상환경을 공유하며, 아래 명령 예시는 프로젝트 루트를 기준으로 작성했습니다. 다른 위치에서 모듈 방식으로 실행하려면 저장소 루트가 Python 검색 경로에 있어야 합니다.
+
+```powershell
+python -m pip install -r software/requirements.txt
+python -m unittest discover -s software/test/mock_verify -v
+```
+
+`legacy/vision_latency.patch`는 과거 별도 비전 저장소용 참고 자료입니다. 현재 코드에 자동 적용하지 않습니다.
+현재 standalone 비전에는 타임스탬프 계측 패치가 적용되지 않았으므로, 이를 전제로 한 검증은 건너뜁니다.
+경로 수정은 해당 계측 기능을 추가하지 않습니다.
 
 ## Definitions
 
@@ -279,7 +280,7 @@ without LAT support must not be treated as a valid measurement run.
 ## Software verification
 
 ```powershell
-python -m unittest discover -s firmware/motor_control/Python -p test_latency.py -v
+python -m unittest discover -s software/test/mock_verify -p test_latency.py -v
 pio run -d firmware/motor_control -e uno -e vision_tracking_test
 ```
 

@@ -4,7 +4,7 @@ import types
 import unittest
 from unittest.mock import patch
 
-from record_latency import TrackingPipeline, record, response_command
+from software.test.logger.record_latency import TrackingPipeline, record, response_command
 
 
 class Clock:
@@ -62,7 +62,7 @@ class HeadlessTests(unittest.TestCase):
     def test_control_runs_at_20hz_without_ui_or_bursts(self):
         clock, logger = Clock(), Log()
         logger.clock = clock
-        with patch('record_latency.time.perf_counter_ns', clock.now), patch('record_latency.time.sleep', clock.sleep):
+        with patch('software.test.logger.record_latency.time.perf_counter_ns', clock.now), patch('software.test.logger.record_latency.time.sleep', clock.sleep):
             record(self.args(), None, logger)
         stamps = [c[0] for c in logger.commands]
         self.assertGreaterEqual(len(stamps), 6)

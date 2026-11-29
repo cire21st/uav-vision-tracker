@@ -2,7 +2,7 @@
 
 Install: python -m pip install pyserial matplotlib
 Upload:  pio run -d firmware/motor_control -e uno -t upload
-Run:     python firmware/motor_control/Python/plot_motor_telemetry.py --port COM7
+Run:     python -m software.test.legacy.plot_motor_telemetry --port COM7
 
 Close control.py/dashboard/Serial Monitor first: this process owns the port.
 Hold W/A/S/D in the plot window to move; release or press X/space to stop.

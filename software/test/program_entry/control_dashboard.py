@@ -8,6 +8,7 @@ import argparse
 import ctypes
 from datetime import datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 import sys
 import threading
@@ -15,7 +16,7 @@ import time
 import uuid
 
 VISION_CAMERA = 1
-from vision_input import VISION_DIR
+VISION_DIR = Path(__file__).resolve().parents[3] / "software" / "vision"
 OFFSET_X = 101
 OFFSET_Y = 134
 ALIGN_TOLERANCE = 20
@@ -414,8 +415,9 @@ class Dashboard:
         self.fonts = {}
         for size in (12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 42, 48):
             for bold in (False, True):
-                choices = [Path('C:/Windows/Fonts') / ('malgunbd.ttf' if bold else 'malgun.ttf'),
-                           Path('C:/Windows/Fonts/segoeui.ttf')]
+                font_dir = Path(os.environ.get('WINDIR', '')) / 'Fonts'
+                choices = [font_dir / ('malgunbd.ttf' if bold else 'malgun.ttf'),
+                           font_dir / 'segoeui.ttf']
                 path = next((p for p in choices if p.exists()), None)
                 self.fonts[size, bold] = ImageFont.truetype(str(path), size) if path else ImageFont.load_default()
 
@@ -597,9 +599,8 @@ def main():
         return
     import cv2
     import serial
-    sys.path.insert(0, str(args.vision_dir))
-    from uav_tracker.camera import Camera
-    from uav_tracker.geometry import pick_target
+    from software.vision.uav_tracker.camera import Camera
+    from software.vision.uav_tracker.geometry import pick_target
     try:
         import pygame
         pygame.display.init()
@@ -608,7 +609,7 @@ def main():
         pygame = None
 
     def load_detector():
-        from uav_tracker.detector import Detector
+        from software.vision.uav_tracker.detector import Detector
         return Detector(str(args.vision_dir / 'models/best.pt'), 'track',
                         'bytetrack.yaml', 0.3, 640, 'cpu', None)
 
@@ -645,7 +646,7 @@ def main():
             print(f'Serial unavailable: {exc}', flush=True)
             note = '제어 장치 연결을 확인한 후 프로그램을 다시 실행하세요. 영상은 계속 표시됩니다.'
         if connected and measure_latency:
-            from latency_logger import LatencyLogger
+            from software.test.logger.latency_logger import LatencyLogger
             latency_path = args.latency_csv or directory / 'latency.csv'
             latency = LatencyLogger(latency_path, port, dict(
                 controller='control_dashboard.py', port=args.port, baud=115200,

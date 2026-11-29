@@ -9,8 +9,7 @@ import threading
 import time
 import uuid
 
-from latency_logger import LatencyLogger
-from vision_input import VISION_DIR
+from software.test.logger.latency_logger import LatencyLogger
 
 
 class LatestCamera:
@@ -165,7 +164,7 @@ def parse_args():
     parser.add_argument('--mode', choices=('tracking', 'response'), default='tracking')
     parser.add_argument('--camera', type=int, default=1)
     parser.add_argument('--port', default='COM7')
-    parser.add_argument('--vision-dir', type=Path, default=VISION_DIR)
+    parser.add_argument('--vision-dir', type=Path, default=Path(__file__).resolve().parents[3] / 'software' / 'vision')
     parser.add_argument('--csv', type=Path)
     parser.add_argument('--seconds', type=positive, default=60, help='Tracking duration after warmup')
     parser.add_argument('--warmup-frames', type=int, default=5)
@@ -257,10 +256,9 @@ def main():
                              motion_pattern='rest-forward-rest-reverse; final rest',
                              motion_control='Timed speed pulses; no position return guarantee')
     if args.mode == 'tracking':
-        sys.path.insert(0, str(args.vision_dir.resolve()))
-        from uav_tracker.camera import Camera
-        from uav_tracker.detector import Detector
-        from uav_tracker.geometry import pick_target
+        from software.vision.uav_tracker.camera import Camera
+        from software.vision.uav_tracker.detector import Detector
+        from software.vision.uav_tracker.geometry import pick_target
         model = args.vision_dir / 'models/best.pt'
         # Load before opening the motor port; cold inference is recorded as warmup.
         detector = Detector(str(model), 'track', 'bytetrack.yaml', args.conf, 640, args.device, None)

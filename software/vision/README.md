@@ -16,24 +16,23 @@ This repository is for testing and learning only. It is not a production or safe
 
 ## Install
 
-```powershell
-git clone https://github.com/cire21st/uav-tracker-test.git
-cd uav-tracker-test
+아래 명령 예시의 기준 위치는 저장소 루트입니다. 실행 위치를 강제하는 정책은 없으며, 루트 `.venv` 하나를 공유합니다.
 
+```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r software/requirements.txt
 ```
 
 ## Run
 
 ```powershell
-.\.venv\Scripts\python.exe main.py
+.\.venv\Scripts\python.exe -m software.vision.main
 ```
 
 Default settings:
 
-- Model: `models/best.pt`
+- Model: `software/vision/models/best.pt`
 - Tracker: ByteTrack
 - Class 0: `quadcopter`
 - Class 1: `fixed-wing`
@@ -44,26 +43,26 @@ Default settings:
 Use another camera:
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --camera 1
+.\.venv\Scripts\python.exe -m software.vision.main --camera 1
 ```
 
 Track quadcopters only:
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --classes 0
+.\.venv\Scripts\python.exe -m software.vision.main --classes 0
 ```
 
 Lower the detection confidence threshold:
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --conf 0.15
+.\.venv\Scripts\python.exe -m software.vision.main --conf 0.15
 ```
 
 Send the target to the Arduino (every frame):
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --serial auto    # find the Arduino automatically
-.\.venv\Scripts\python.exe main.py --serial COM5    # or name the port
+.\.venv\Scripts\python.exe -m software.vision.main --serial auto    # find the Arduino automatically
+.\.venv\Scripts\python.exe -m software.vision.main --serial COM5    # or name the port
 ```
 
 Each frame sends one text line `A,dx,dy,flag` at 115200 baud, the AUTO format of the team firmware (`uav-vision-tracker/firmware/motor_control`):
@@ -77,13 +76,13 @@ The vision app opens the COM port itself, so it cannot run at the same time as a
 Show all options:
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --help
+.\.venv\Scripts\python.exe -m software.vision.main --help
 ```
 
 ## Test
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m unittest discover -s software/vision/tests -v
 ```
 
 The included UAV model is a community model. Its published metrics do not guarantee accuracy with your camera or environment. Model attribution, license, and checksum are documented in [`models/README.md`](models/README.md).

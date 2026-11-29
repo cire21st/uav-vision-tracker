@@ -12,7 +12,7 @@ import sys
 import threading
 import time
 
-from vision_input import VISION_CAMERA, VISION_DIR
+from software.test.program_entry.vision_input import VISION_CAMERA, VISION_DIR
 
 
 def save_json(path, value):
@@ -297,14 +297,13 @@ def main():
     parser.add_argument('--output-dir', type=Path,
                         default=Path(__file__).resolve().parents[1] / 'logger' / '_logs')
     args = parser.parse_args()
-    sys.path.insert(0, str(args.vision_dir))
 
     import cv2
     import numpy as np
     import serial
-    from uav_tracker.camera import Camera
-    from uav_tracker.display import draw
-    from uav_tracker.geometry import pick_target, to_control_values
+    from software.vision.uav_tracker.camera import Camera
+    from software.vision.uav_tracker.display import draw
+    from software.vision.uav_tracker.geometry import pick_target, to_control_values
 
     # pygame is optional and is used only for Xbox input, without a second window.
     try:
@@ -331,7 +330,7 @@ def main():
     print(f'Recording directory: {directory}', flush=True)
     try:
         def load_detector():
-            from uav_tracker.detector import Detector
+            from software.vision.uav_tracker.detector import Detector
             return Detector(str(args.vision_dir / 'models/best.pt'), 'track',
                             'bytetrack.yaml', 0.5, 640, 'cpu', None)
 

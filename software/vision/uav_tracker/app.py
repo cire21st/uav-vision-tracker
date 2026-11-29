@@ -3,6 +3,7 @@ import argparse
 import json
 import sys
 import time
+from pathlib import Path
 
 
 def positive(value):
@@ -19,7 +20,7 @@ def parse_args():
     parser.add_argument("--width", type=positive, default=1280)
     parser.add_argument("--height", type=positive, default=720)
     parser.add_argument("--fps", type=positive, default=30, help="카메라 요청 FPS")
-    parser.add_argument("--model", default="models/best.pt", help="모델 경로 (기본: UAV 전용 models/best.pt)")
+    parser.add_argument("--model", default=str(Path(__file__).resolve().parents[1] / "models" / "best.pt"), help="모델 경로 (기본: software/vision/models/best.pt)")
     parser.add_argument("--mode", choices=["detect", "track"], default="track")
     parser.add_argument("--tracker", choices=["bytetrack.yaml", "botsort.yaml"], default="bytetrack.yaml")
     parser.add_argument("--conf", type=float, default=0.50, help="탐지 신뢰도 임계값 (기본 0.50)")
@@ -49,7 +50,7 @@ def main():
         from .geometry import pick_target, to_control_values
         from .serial_link import SerialLink, resolve_port
     except ImportError as exc:
-        print(f"필수 패키지 로드 실패: {exc}\npython -m pip install -r requirements.txt", file=sys.stderr)
+        print(f"필수 패키지 로드 실패: {exc}\npython -m pip install -r software/requirements.txt", file=sys.stderr)
         return 1
 
     camera = None

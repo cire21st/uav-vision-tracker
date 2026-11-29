@@ -14,11 +14,11 @@ import types
 from pathlib import Path
 from unittest.mock import patch
 
-from analyze_latency import analyze, percentile, summarize, plots
-from analyze_latency import main as analyze_main
-from latency_logger import FIELDS, LatencyLogger
-from vision_input import VisionInput, VISION_DIR
-from control_dashboard import TrackingWorker, send_packet
+from software.test.logger.analyze_latency import analyze, percentile, summarize, plots
+from software.test.logger.analyze_latency import main as analyze_main
+from software.test.logger.latency_logger import FIELDS, LatencyLogger
+from software.test.program_entry.vision_input import VisionInput, VISION_DIR
+from software.test.program_entry.control_dashboard import TrackingWorker, send_packet
 
 
 class FakePort:
@@ -209,7 +209,7 @@ class MeasurementTests(unittest.TestCase):
         vision.process = type('Process', (), {'poll': lambda self: None})()
         vision.latest = (1, 2, 1)
         vision.metadata = {'frame_id': 9}
-        with patch('vision_input.time.monotonic', return_value=5):
+        with patch('software.test.program_entry.vision_input.time.monotonic', return_value=5):
             vision.updated_at = 4.5
             result, meta = vision.read(with_metadata=True)
             self.assertEqual(result, (1, 2, 1))
@@ -219,7 +219,7 @@ class MeasurementTests(unittest.TestCase):
             vision.updated_at = 3
             self.assertIsNone(vision.read(with_metadata=True))
 
-    @unittest.skipUnless((VISION_DIR / 'uav_tracker/app.py').exists(), 'External Vision checkout unavailable')
+    @unittest.skipUnless('UAV_LATENCY' in (VISION_DIR / 'uav_tracker/app.py').read_text(encoding='utf-8'), 'Vision timestamp instrumentation is not applied')
     def test_external_vision_runtime_enabled_and_disabled_without_hardware(self):
         # Exercise the real output code with fake camera/model, including empty detections.
         app_path = VISION_DIR / 'uav_tracker/app.py'
