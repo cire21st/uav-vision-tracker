@@ -1,8 +1,6 @@
-# UAV Vision
+# UAV Tracker Test
 
-YOLO detection and ByteTrack tracking, imported from
-[uav-tracker-test](https://github.com/cire21st/uav-tracker-test) into this repository's
-`software/vision/` directory, including the model and tests.
+A small test project that detects UAVs from a webcam and tracks them with ByteTrack.
 
 The application draws a bounding box and center point for each detection. It also prints `cx`, `cy`, `error_x`, and `error_y` relative to the center of the camera frame.
 
@@ -17,8 +15,8 @@ This repository is for testing and learning only. It is not a production or safe
 ## Install
 
 ```powershell
-git clone https://github.com/cire21st/uav-vision-tracker.git
-cd uav-vision-tracker/software/vision
+git clone https://github.com/cire21st/uav-tracker-test.git
+cd uav-tracker-test
 
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
