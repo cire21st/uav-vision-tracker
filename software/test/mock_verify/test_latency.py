@@ -117,7 +117,7 @@ class MeasurementTests(unittest.TestCase):
                 details=dict(write_end_ns=1_001_000_000))])
             path.with_suffix('.metadata.json').write_text(json.dumps(
                 dict(commands_sent=2, pc_log_dropped=1, writer_error=None)))
-            with patch.object(sys, 'argv', ['analyze_latency.py', str(path)]), contextlib.redirect_stdout(io.StringIO()):
+            with patch.object(sys, 'argv', ['analyze_latency.py', str(path), '--output', str(path.with_suffix(''))]), contextlib.redirect_stdout(io.StringIO()):
                 analyze_main()
             output = path.with_suffix('')
             quality = json.loads((output / 'quality.json').read_text())

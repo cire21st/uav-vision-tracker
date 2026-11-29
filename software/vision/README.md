@@ -1,5 +1,7 @@
 # UAV Tracker Test
 
+담당자 : 박준우
+
 A small test project that detects UAVs from a webcam and tracks them with ByteTrack.
 
 The application draws a bounding box and center point for each detection. It also prints `cx`, `cy`, `error_x`, and `error_y` relative to the center of the camera frame.

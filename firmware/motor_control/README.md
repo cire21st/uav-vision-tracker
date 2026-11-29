@@ -1,5 +1,7 @@
 # Motor control firmware
 
+담당자 : 정지혜
+
 Arduino Uno용 PlatformIO 프로젝트입니다. `Core/Src`와 `Core/Inc`를 사용하며,
 `Arduino.h`는 `framework = arduino` 설정에 따라 PlatformIO가 제공합니다.
 

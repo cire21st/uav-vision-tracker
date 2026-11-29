@@ -19,7 +19,7 @@ import csv
 import math
 import time
 from collections import deque
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
@@ -50,7 +50,7 @@ class CSVRecorder:
         if self.active:
             return
         base = (Path(self.preferred_path) if self.preferred_path else
-                self.directory / ('motor_telemetry_' + datetime.now().strftime('%Y%m%d_%H%M%S_%f') + '.csv'))
+                self.directory / (datetime.now(timezone(timedelta(hours=9))).strftime('%Y%m%d_%H%M%S') + '.csv'))
         base.parent.mkdir(parents=True, exist_ok=True)
         candidate = base
         index = 0
@@ -59,8 +59,7 @@ class CSVRecorder:
                 stream = candidate.open('x', newline='', encoding='utf-8-sig')
                 break
             except FileExistsError:
-                index += 1
-                candidate = base.with_name(f'{base.stem}_{index:03d}{base.suffix}')
+                raise FileExistsError(f'Recording already exists: {candidate}')
         try:
             writer = csv.writer(stream)
             writer.writerow(self.fields)
@@ -119,7 +118,7 @@ def main():
     parser.add_argument('--window', type=float, default=20, help='Visible seconds')
     parser.add_argument('--can-debug', action='store_true', help='Print per-motor CAN receive diagnostics')
     parser.add_argument('--csv', type=Path, help='Start recording immediately to this CSV path')
-    parser.add_argument('--record-dir', type=Path, default=Path('recordings'), help='Recording directory (default: ./recordings)')
+    parser.add_argument('--record-dir', type=Path, default=Path(__file__).resolve().parents[1] / 'logger' / '_logs', help='Recording directory (default: software/test/logger/_logs)')
     parser.add_argument('--record-on-start', action='store_true', help='Start recording on launch')
     args = parser.parse_args()
     if not math.isfinite(args.window) or args.window <= 0:

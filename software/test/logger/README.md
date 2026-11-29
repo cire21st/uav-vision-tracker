@@ -1,5 +1,14 @@
 # Latency measurement
 
+## 저장 위치 규칙
+
+기본 로그 위치는 프로젝트 루트 기준 `software/test/logger/_logs/`입니다.
+기록 시작 시각(KST)을 `YYYYMMDD_HHMMSS` 형식의 X로 사용합니다.
+단일 추출물은 `X.csv`, CSV와 메타데이터 등 복수 추출물은 `X/` 안에 저장합니다.
+분석 결과는 `_logs/analysis/X/`로 분리합니다. 종류별 폴더는 만들지 않습니다.
+`--csv`, `--latency-csv`, `--output-dir`, `--output`으로 경로를 지정할 때도 이 규칙을 따릅니다.
+아래 기존 예시의 `recordings/` 경로는 이 규칙에 맞게 지정해야 합니다.
+
 This measures software intervals, application-level ACK RTT, and RPM feedback
 observation. It does **not** measure camera exposure-to-physical-motion E2E.
 Missing intervals are never replaced with estimates or zeroes.

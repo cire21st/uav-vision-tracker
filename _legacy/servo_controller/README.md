@@ -1,6 +1,8 @@
+# 8BitDo → Arduino Uno R3 Pan/Tilt Stepper Controller
+
 본 프로젝트는 Xbox Controller를 이용한 스텝모터 구동 펌웨어/소프트웨어 프로토타입 입니다.
 
-# 8BitDo → Arduino Uno R3 Pan/Tilt Stepper Controller
+담당자 : 이우혁
 
 Python reads the left stick and sends speed/direction commands over USB serial. Motor 1 is Tilt, Motor 2 is Pan. Holding the stick off center makes the corresponding stepper keep turning; returning it to center stops it at its current position. There is no angle limit or automatic return-to-center. Y switches between standby and control mode. X runs the SG90 360 continuous-rotation servo on D9 for one calibrated timed turn.
 

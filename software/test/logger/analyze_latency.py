@@ -260,7 +260,8 @@ def main():
     parser.add_argument('csv', type=Path)
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
-    directory = args.output or args.csv.with_suffix('')
+    run_name = args.csv.parent.name if args.csv.stem == 'latency' else args.csv.stem
+    directory = args.output or Path(__file__).resolve().parent / '_logs' / 'analysis' / run_name
     directory.mkdir(parents=True, exist_ok=True)
     samples, quality = analyze(args.csv)
     write_csv(directory / 'samples.csv', samples)

@@ -265,8 +265,8 @@ def main():
         # Load before opening the motor port; cold inference is recorded as warmup.
         detector = Detector(str(model), 'track', 'bytetrack.yaml', args.conf, 640, args.device, None)
         configuration['model_sha256'] = hashlib.sha256(model.read_bytes()).hexdigest()
-    stamp = datetime.now(timezone(timedelta(hours=9))).strftime('%Y%m%d_%H%M%S_%f')
-    path = args.csv or Path(__file__).resolve().parent / 'recordings' / ('headless_' + stamp) / 'latency.csv'
+    stamp = datetime.now(timezone(timedelta(hours=9))).strftime('%Y%m%d_%H%M%S')
+    path = args.csv or Path(__file__).resolve().parent / '_logs' / stamp / (stamp + '.csv')
     source = pipeline = logger = None
     print(f'Recording only | mode={args.mode} | CSV: {path.resolve()} | Ctrl+C to stop', flush=True)
     with serial.Serial(args.port, 115200, timeout=0, write_timeout=.2) as port:

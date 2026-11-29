@@ -295,7 +295,7 @@ def main():
     parser.add_argument('--camera', type=int, default=VISION_CAMERA)
     parser.add_argument('--vision-dir', type=Path, default=VISION_DIR)
     parser.add_argument('--output-dir', type=Path,
-                        default=Path(__file__).resolve().parent / 'recordings')
+                        default=Path(__file__).resolve().parents[1] / 'logger' / '_logs')
     args = parser.parse_args()
     sys.path.insert(0, str(args.vision_dir))
 
@@ -324,7 +324,7 @@ def main():
     user32.FindWindowW.restype = ctypes.c_void_p
     user32.GetForegroundWindow.restype = ctypes.c_void_p
     session_time = datetime.now(timezone(timedelta(hours=9)))
-    directory = args.output_dir / session_time.strftime('%Y%m%d_%H%M%S_%f')
+    directory = args.output_dir / session_time.strftime('%Y%m%d_%H%M%S')
     directory.mkdir(parents=True, exist_ok=False)
     samples_path = directory / 'samples.json'
     save_json(samples_path, [])

@@ -583,7 +583,7 @@ def main():
     parser.add_argument('--disable_shot', action='store_true',
                         help='Disable automatic and manual simulated shot requests; keep tracking enabled')
     parser.add_argument('--vision-dir', type=Path, default=VISION_DIR)
-    parser.add_argument('--output-dir', type=Path, default=Path(__file__).resolve().parent / 'recordings')
+    parser.add_argument('--output-dir', type=Path, default=Path(__file__).resolve().parents[1] / 'logger' / '_logs')
     parser.add_argument('--offset-x', type=float, default=OFFSET_X)
     parser.add_argument('--offset-y', type=float, default=OFFSET_Y)
     parser.add_argument('--preview', type=Path, metavar='PNG', help='Render UI without hardware')
@@ -625,7 +625,7 @@ def main():
         pass
     window = 'COMET | Vision Control'
     session_time = datetime.now(timezone(timedelta(hours=9)))
-    directory = args.output_dir / session_time.strftime('%Y%m%d_%H%M%S_%f')
+    directory = args.output_dir / session_time.strftime('%Y%m%d_%H%M%S')
     directory.mkdir(parents=True, exist_ok=False)
     save_json(directory / 'samples.json', [])
     offset = (args.offset_x, args.offset_y)

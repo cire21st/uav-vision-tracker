@@ -46,7 +46,8 @@ def main():
         ax.margins(y=.25)
     axes[-1, 0].set_xlabel('MCU elapsed time since first target/feedback record (s)')
     fig.suptitle('Reciprocating Motion: Command and Received RPM', fontsize=16, fontweight='bold')
-    output = args.csv.with_suffix('') / 'reciprocating_motion.png'
+    run_name = args.csv.parent.name if args.csv.stem == 'latency' else args.csv.stem
+    output = Path(__file__).resolve().parents[1] / 'logger' / '_logs' / 'analysis' / run_name / 'reciprocating_motion.png'
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output, dpi=200)
     plt.close(fig)
