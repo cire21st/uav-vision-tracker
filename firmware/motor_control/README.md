@@ -78,3 +78,9 @@ pio device monitor -d firmware/motor_control -e vision_tracking_test --filter se
 ```powershell
 pio run -d firmware/motor_control -e uno -t upload
 ```
+
+## Latency evaluation
+
+See [LATENCY.md](LATENCY.md) for optional CSV recording, measurement definitions,
+RX feedback response trials, statistics and PPT plots. Instrumentation is OFF
+by default; physical exposure-to-motion E2E is not inferred from CAN TX.

@@ -35,3 +35,8 @@ Thumbs.db
 
 
 recordings/
+
+# Keep the selected latency evaluation run, including plots and statistics.
+!/firmware/motor_control/Python/recordings/
+/firmware/motor_control/Python/recordings/*
+!/firmware/motor_control/Python/recordings/headless_20261129_164138_452001/

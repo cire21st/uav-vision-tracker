@@ -1,0 +1,72 @@
+--- a/uav_tracker/app.py
++++ b/uav_tracker/app.py
+@@ -3,6 +3,7 @@
+ import json
+ import sys
+ import time
++import os
+ 
+ 
+ def positive(value):
+@@ -40,6 +41,7 @@
+ 
+ def main():
+     args = parse_args()
++    latency = os.environ.get("UAV_LATENCY") == "1"
+     # 지연 import: --help는 OpenCV나 torch를 불러오지 않습니다.
+     try:
+         import cv2
+@@ -60,6 +62,28 @@
+         detector = Detector(args.model, args.mode, args.tracker, args.conf,
+                             args.imgsz, args.device, args.classes)
+         camera = Camera(args.camera, args.backend, args.width, args.height, args.fps)
++        if latency:
++            import platform
++            import hashlib
++            import importlib.metadata
++            from pathlib import Path
++            packages = {}
++            for name in ('opencv-python', 'torch', 'ultralytics'):
++                try:
++                    packages[name] = importlib.metadata.version(name)
++                except importlib.metadata.PackageNotFoundError:
++                    pass
++            config = dict(event='latency_config', options=vars(args), python=sys.version,
++                          platform=platform.platform(), packages=packages,
++                          clock=vars(time.get_clock_info('perf_counter')), python_version=list(sys.version_info[:3]),
++                          camera_backend=camera.cap.getBackendName(),
++                          actual_width=camera.cap.get(cv2.CAP_PROP_FRAME_WIDTH),
++                          actual_height=camera.cap.get(cv2.CAP_PROP_FRAME_HEIGHT),
++                          reported_fps=camera.cap.get(cv2.CAP_PROP_FPS))
++            model_path = Path(args.model)
++            if model_path.is_file():
++                config['model_sha256'] = hashlib.sha256(model_path.read_bytes()).hexdigest()
++            print(json.dumps(config), flush=True)
+         if port:
+             link = SerialLink(port, args.baud)
+             print(f"시리얼 연결: {port} @ {args.baud}", flush=True)
+@@ -70,7 +94,9 @@
+         cv2.namedWindow(window, cv2.WINDOW_NORMAL)
+         while True:
+             started = time.perf_counter()
++            capture_begin_ns = time.perf_counter_ns() if latency else None
+             frame = camera.read()
++            frame_available_ns = time.perf_counter_ns() if latency else None
+             height, width = frame.shape[:2]  # 요청 해상도가 아닌 실제 영상 기준
+             detections = detector.process(frame)
+             frame_number += 1
+@@ -88,8 +114,13 @@
+                 objects = [dict(class_id=d.class_id, name=d.name, confidence=d.confidence,
+                                 track_id=d.track_id, **d.coordinates(width, height)) for d in detections]
+                 # 빈 목록은 현재 검출 없음입니다. 이전 좌표를 재사용하지 않습니다.
++                timing = None
++                if latency:
++                    timing = dict(capture_begin_ns=capture_begin_ns,
++                                  frame_available_ns=frame_available_ns,
++                                  result_ready_ns=time.perf_counter_ns())
+                 print(json.dumps(dict(frame=frame_number, width=width, height=height,
+-                                      objects=objects, sent=message),
++                                      objects=objects, sent=message, timing=timing),
+                                  ensure_ascii=False), flush=True)
+             fps = 1 / max(time.perf_counter() - started, 1e-9)
+             cv2.imshow(window, draw(frame, detections, fps, args.mode))

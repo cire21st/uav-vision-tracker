@@ -1,0 +1,23 @@
+{
+  "firmware_handshakes": 1,
+  "command_status_2": 1,
+  "command_status_4": 1,
+  "command_status_5": 4737,
+  "CAN_status_0": 240,
+  "command_status_1": 120,
+  "response_status_0": 96,
+  "response_status_2": 24,
+  "commands": 4860,
+  "missing_command_ack": 1,
+  "vision_frames_received": 0,
+  "vision_frames_used": 0,
+  "vision_frames_not_selected": 0,
+  "reused_frame_commands": 0,
+  "response_candidates": 120,
+  "response_candidates_without_outcome": 0,
+  "metadata_missing": 0,
+  "pc_log_dropped": 0,
+  "writer_errors": 0,
+  "receiver_errors": 0,
+  "command_records_missing": 0
+}

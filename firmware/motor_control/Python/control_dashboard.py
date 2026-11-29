@@ -12,6 +12,7 @@ from pathlib import Path
 import sys
 import threading
 import time
+import uuid
 
 VISION_CAMERA = 1
 VISION_DIR = Path("C:/comet/uav-tracker-test")
@@ -43,8 +44,12 @@ class RecordedCamera:
     Sample the latest frame at 5 Hz. If capture temporarily stalls, repeat the
     latest frame so the AVI timeline remains at 5 FPS; record duplicates in metadata.
     """
-    def __init__(self, camera, directory):
+    def __init__(self, camera, directory, measure_latency=False):
         self.camera, self.directory = camera, directory
+        self.measure_latency = measure_latency
+        self.latest_timing = None
+        self.last_delivered_timing = None
+        self.last_delivered_sequence = 0
         self.condition = threading.Condition()
         self.stop = threading.Event()
         self.latest = None
@@ -65,11 +70,16 @@ class RecordedCamera:
     def capture_loop(self):
         try:
             while not self.stop.is_set():
+                capture_begin = time.perf_counter_ns() if self.measure_latency else None
                 frame = self.camera.read()
+                available = time.perf_counter_ns() if self.measure_latency else None
                 with self.condition:
                     self.latest = frame.copy()
                     self.captured_at = time.monotonic()
                     self.sequence += 1
+                    if self.measure_latency:
+                        self.latest_timing = dict(capture_begin_ns=capture_begin,
+                                                  frame_available_ns=available)
                     self.condition.notify_all()
         except Exception as exc:
             self.error = str(exc)
@@ -126,6 +136,8 @@ class RecordedCamera:
                 raise RuntimeError('Capture stopped')
             self.last_delivered = self.sequence
             self.last_delivered_time = self.captured_at
+            self.last_delivered_sequence = self.sequence
+            self.last_delivered_timing = dict(self.latest_timing) if self.latest_timing else None
             return self.latest.copy()
 
     def close(self):
@@ -313,8 +325,10 @@ class AlignmentGate:
 
 class TrackingWorker:
     """The recorder owns capture. This thread consumes copies for inference only."""
-    def __init__(self, source, factory, pick_target, offset):
+    def __init__(self, source, factory, pick_target, offset, latency=None):
         self.source, self.factory, self.pick_target, self.offset = source, factory, pick_target, offset
+        self.latency = latency
+        self.session = uuid.uuid4().hex
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.enabled = threading.Event()
@@ -350,6 +364,7 @@ class TrackingWorker:
                 if self.stop.is_set():
                     break
                 frame = self.source.read()
+                inference_begin = time.perf_counter_ns() if self.latency else None
                 observed_at = self.source.last_delivered_time
                 started = time.monotonic()
                 detections = detector.process(frame)
@@ -366,6 +381,16 @@ class TrackingWorker:
                               fps=1 / max(time.monotonic() - started, 1e-6))
                 with self.lock:
                     if generation == self.generation and self.enabled.is_set():
+                        if self.latency:
+                            ready = time.perf_counter_ns()
+                            timing = dict(self.source.last_delivered_timing)
+                            timing.update(result_ready_ns=ready, inference_begin_ns=inference_begin)
+                            metadata = dict(session=self.session,
+                                            frame_id=self.source.last_delivered_sequence,
+                                            received_ns=ready, stored_ns=time.perf_counter_ns(),
+                                            timing=timing, shared_clock=True, transport='in_process')
+                            result['latency'] = metadata
+                            self.latency.emit('vision', **metadata)
                         self.result, self.status = result, 'tracking'
             except Exception as exc:
                 if self.stop.is_set():
@@ -396,7 +421,7 @@ class Dashboard:
 
     def render(self, frame, mode, result, gate, connected, frames_written,
                elapsed, joystick=False, note='', vision_status='preview', camera_ok=True,
-               requests=0, now=None, recording_ok=True):
+               now=None, recording_ok=True, latency_status=''):
         from PIL import Image, ImageDraw
         import cv2
         import numpy as np
@@ -417,6 +442,8 @@ class Dashboard:
 
         text(30, 18, 'COMET', 32, bold=True)
         text(174, 33, 'VISION CONTROL', 14, self.MUTED, True)
+        if latency_status:
+            text(30, 82, latency_status, 13, self.GOLD, True)
         for i, name in enumerate(('PC', 'MANUAL', 'AUTO')):
             x = 586 + i * 116
             active = mode == name
@@ -519,10 +546,6 @@ class Dashboard:
             d.rounded_rectangle((1202, 596, 1202 + max(8, 348 * progress), 604), radius=4, fill=color)
         text(1202, 624, f'동일 타깃 · ±{self.tolerance}px 연속 유지', 14, self.MUTED)
 
-        card((1180, 692, 1572, 812))
-        text(1202, 737, 'SHOT', 22, bold=True)
-        text(1438, 738, f'{requests:02d}회 요청', 18, self.TEAL, True)
-
         key_items = [('F1', 'PC'), ('F2', 'MANUAL'), ('F3', 'AUTO'),
                      ('WASD', '이동'), ('SPACE', '모의 동작'), ('Q', '녹화 종료·분석'), ('ESC', '종료')]
         x = 28
@@ -539,8 +562,11 @@ class Dashboard:
         return cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
 
 
-def send_packet(port, command, shot=False):
+def send_packet(port, command, shot=False, latency=None, scenario='', vision=None):
     """One write keeps the control command and optional simulated request adjacent."""
+    if latency:
+        latency.send(command, scenario, vision, shot=shot)
+        return
     packet = (command + '\n' + ('X\n' if shot else '')).encode()
     if port.write(packet) != len(packet):
         raise OSError('Incomplete serial write')
@@ -550,6 +576,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--camera', type=int, default=VISION_CAMERA)
     parser.add_argument('--port', default='COM7')
+    parser.add_argument('--latency', action='store_true', help='Record latency.csv in this dashboard session')
+    parser.add_argument('--latency-csv', type=Path, help='Record latency to an explicit new CSV path')
+    parser.add_argument('--scenario', default='auto', help='Override automatic latency scenario labels')
+    parser.add_argument('--notes', default='', help='Latency trial conditions: load, voltage, environment')
+    parser.add_argument('--disable_shot', action='store_true',
+                        help='Disable automatic and manual simulated shot requests; keep tracking enabled')
     parser.add_argument('--vision-dir', type=Path, default=VISION_DIR)
     parser.add_argument('--output-dir', type=Path, default=Path(__file__).resolve().parent / 'recordings')
     parser.add_argument('--offset-x', type=float, default=OFFSET_X)
@@ -578,9 +610,10 @@ def main():
     def load_detector():
         from uav_tracker.detector import Detector
         return Detector(str(args.vision_dir / 'models/best.pt'), 'track',
-                        'bytetrack.yaml', 0.5, 640, 'cpu', None)
+                        'bytetrack.yaml', 0.3, 640, 'cpu', None)
 
-    source = worker = port = None
+    source = worker = port = latency = None
+    measure_latency = args.latency or args.latency_csv is not None
     review_requested = False
     user32 = ctypes.windll.user32
     user32.FindWindowW.restype = ctypes.c_void_p
@@ -600,7 +633,7 @@ def main():
     print(f'Recording directory: {directory}', flush=True)
     started = time.monotonic()
     try:
-        source = RecordedCamera(Camera(args.camera, 'dshow', 1280, 720, 30), directory)
+        source = RecordedCamera(Camera(args.camera, 'dshow', 1280, 720, 30), directory, measure_latency)
         worker = TrackingWorker(source, load_detector, pick_target, offset)
         worker.thread.start()
         connected, note = False, ''
@@ -611,11 +644,30 @@ def main():
         except (serial.SerialException, OSError) as exc:
             print(f'Serial unavailable: {exc}', flush=True)
             note = '제어 장치 연결을 확인한 후 프로그램을 다시 실행하세요. 영상은 계속 표시됩니다.'
+        if connected and measure_latency:
+            from latency_logger import LatencyLogger
+            latency_path = args.latency_csv or directory / 'latency.csv'
+            latency = LatencyLogger(latency_path, port, dict(
+                controller='control_dashboard.py', port=args.port, baud=115200,
+                control_hz=20, ui_hz=30, vision_dir=str(args.vision_dir.resolve()),
+                camera=args.camera, camera_backend='dshow', requested_camera_fps=30,
+                requested_resolution=[1280, 720], raw_recording_fps=5,
+                offset=list(offset), scenario=args.scenario, notes=args.notes,
+                disable_shot=args.disable_shot, session_directory=str(directory.resolve()),
+                pc_receive_definition='In-process result ready; no Vision stdout IPC',
+                vision_sampling='Frames selected by inference worker; capture may overwrite other frames'))
+            worker.latency = latency
+            latency.emit('vision_config', config=dict(
+                mode='track', tracker='bytetrack.yaml', conf=.3, imgsz=640, device='cpu',
+                model=str(args.vision_dir / 'models/best.pt'), same_process=True), shared_clock=True)
+            port.write(b'L,1\nT,1\n')
+            print(f'Latency recording: {latency.path.resolve()}', flush=True)
         cv2.namedWindow(window, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
         screen_w, screen_h = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
         scale = min(1, (screen_w - 80) / 1600, (screen_h - 140) / 900)
         cv2.resizeWindow(window, int(1600 * scale), int(900 * scale))
-        mode, next_send, requests, joystick = 'PC', 0.0, 0, None
+        mode, next_send, joystick = 'PC', 0.0, None
+        previous_sent_mode = mode
         result, vision_status = None, 'preview'
         while True:
             now = time.monotonic()
@@ -675,18 +727,28 @@ def main():
                 command = f'P,{direction}'
             elif focused and mode == 'MANUAL' and joystick:
                 command = f'M,{round(joystick.get_axis(0) * 1200)},{round(joystick.get_axis(1) * 1200)}'
-            shot = (manual_shot or auto_shot) and command != 'I'
+            shot = not args.disable_shot and (manual_shot or auto_shot) and command != 'I'
             if connected:
                 try:
                     if now >= next_send or shot:
-                        send_packet(port, command, shot)
+                        scenario = mode.lower()
+                        metadata = None
+                        if mode == 'AUTO':
+                            scenario = 'vision_stale' if command == 'I' else (
+                                'target_lost' if command == 'A,0,0,0' else 'normal_tracking')
+                            if command.startswith('A,') and result and result.get('latency'):
+                                metadata = dict(result['latency'], selected_ns=time.perf_counter_ns())
+                        if mode != previous_sent_mode:
+                            scenario = 'mode_transition'
+                        previous_sent_mode = mode
+                        send_packet(port, command, shot, latency,
+                                    args.scenario if args.scenario != 'auto' else scenario, metadata)
                         next_send = now + 0.05
                         if shot:
-                            requests += 1
                             if mode == 'AUTO':
                                 gate.mark_sent()
-                            print(f'Simulated shot requested ({"auto" if auto_shot else "manual"}), count={requests}', flush=True)
-                    if port.in_waiting:
+                            print(f'Simulated shot requested ({"auto" if auto_shot else "manual"})', flush=True)
+                    if not latency and port.in_waiting:
                         print(port.read(port.in_waiting).decode('utf-8', errors='replace'), end='', flush=True)
                 except (serial.SerialException, OSError) as exc:
                     print(f'Serial error: {exc}', flush=True)
@@ -705,10 +767,28 @@ def main():
                 shown_note = '대상 ID 확인 중 · ID가 확인되면 3초 조건 검사를 시작합니다.'
             ui = dashboard.render(frame, mode, result, gate, connected, source.frames_written,
                                   now - started, joystick is not None, shown_note,
-                                  vision_status, camera_ok, requests, now, not source.error)
+                                  vision_status, camera_ok, now, not source.error,
+                                  ('LATENCY LOG ERROR' if latency.error else 'LATENCY REC') if latency else '')
             cv2.imshow(window, ui)
             time.sleep(max(0, 1 / 30 - (time.monotonic() - now)))
     finally:
+        if latency is not None:
+            # Stop the producer before closing the writer; the RX thread owns reads.
+            if worker is not None:
+                with worker.lock:
+                    worker.generation += 1
+                    worker.stop.set()
+                    worker.enabled.clear()
+                    worker.latency = None
+            try:
+                if port is not None and port.is_open:
+                    port.write(b'I\n')
+                    time.sleep(0.2)
+                    port.write(b'T,0\nL,0\n')
+            except (serial.SerialException, OSError) as exc:
+                print(f'Latency shutdown: {exc}', flush=True)
+            finally:
+                latency.close()
         if port is not None:
             close_serial(port)
         if worker is not None:
@@ -722,7 +802,8 @@ def main():
                     fps=5, frames=source.frames_written, repeated_frames=source.duplicates,
                     resolution=source.size, recording_error=source.error,
                     calibration_offset=list(offset), calibration_resolution=[1280, 720],
-                    auto_shot=dict(tolerance=ALIGN_TOLERANCE, dwell_seconds=DWELL_SECONDS,
+                    auto_shot=dict(enabled=not args.disable_shot,
+                                   tolerance=ALIGN_TOLERANCE, dwell_seconds=DWELL_SECONDS,
                                    max_observation_gap=MAX_OBSERVATION_GAP),
                     delta_convention='samples: selected-center, +x right, +y down; serial dy inverted'))
         finally:
@@ -758,7 +839,7 @@ def preview(path, offset=(OFFSET_X, OFFSET_Y)):
         gate.update(i, 10 + i * 0.1, 7, (12, -8), 10 + i * 0.1)
     result = dict(observed_at=11.8, target_id=7, error=(12, -8), detections=[target], target=target, fps=24.6)
     ui = Dashboard(offset).render(frame, 'AUTO', result, gate, True, 642, 128.4,
-                                  True, '', 'tracking', True, 2, 11.8)
+                                  True, '', 'tracking', True, 11.8)
     path.parent.mkdir(parents=True, exist_ok=True)
     if not cv2.imwrite(str(path), ui):
         raise RuntimeError(f'Cannot write preview: {path}')
