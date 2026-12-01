@@ -15,7 +15,7 @@ import time
 import uuid
 
 VISION_CAMERA = 1
-VISION_DIR = Path("C:/comet/uav-tracker-test")
+from vision_input import VISION_DIR
 OFFSET_X = 101
 OFFSET_Y = 134
 ALIGN_TOLERANCE = 20

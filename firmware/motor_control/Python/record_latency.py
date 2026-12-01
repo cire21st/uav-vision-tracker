@@ -10,6 +10,7 @@ import time
 import uuid
 
 from latency_logger import LatencyLogger
+from vision_input import VISION_DIR
 
 
 class LatestCamera:
@@ -164,7 +165,7 @@ def parse_args():
     parser.add_argument('--mode', choices=('tracking', 'response'), default='tracking')
     parser.add_argument('--camera', type=int, default=1)
     parser.add_argument('--port', default='COM7')
-    parser.add_argument('--vision-dir', type=Path, default=Path('C:/comet/uav-tracker-test'))
+    parser.add_argument('--vision-dir', type=Path, default=VISION_DIR)
     parser.add_argument('--csv', type=Path)
     parser.add_argument('--seconds', type=positive, default=60, help='Tracking duration after warmup')
     parser.add_argument('--warmup-frames', type=int, default=5)

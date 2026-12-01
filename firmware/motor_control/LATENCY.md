@@ -13,7 +13,7 @@ dependencies and pyserial. This script does not import the dashboard, pygame,
 Pillow, plotting code, or a video writer. It opens no preview window.
 
 ```powershell
-C:/comet/uav-tracker-test/.venv/Scripts/python.exe firmware/motor_control/Python/record_latency.py --camera 1 --port COM7 --seconds 60
+.\software\vision\.venv\Scripts\python.exe firmware/motor_control/Python/record_latency.py --camera 1 --port COM7 --seconds 60
 ```
 
 It runs calibrated AUTO tracking directly and prints its CSV path. Ctrl+C stops
@@ -125,19 +125,14 @@ Use a fresh filename for every take. IDs are not reused within a CSV; after
 65,535 commands (~54 minutes at 20 Hz), restart the recording. The CSV and its
 `.metadata.json` file together define a run. Do not concatenate raw runs.
 
-## External Vision dependency
+## Integrated Vision dependency
 
-`vision_input.py` runs `C:/comet/uav-tracker-test/main.py`, not the repository's
-placeholder `software/vision` directory. Its `uav_tracker/app.py` has been
-instrumented locally. The equivalent portable change is in
-`Python/vision_latency.patch`. On another unmodified Vision checkout:
-
-```powershell
-git -C C:/comet/uav-tracker-test apply --check C:/comet/uav-vision-tracker/firmware/motor_control/Python/vision_latency.patch
-git -C C:/comet/uav-tracker-test apply C:/comet/uav-vision-tracker/firmware/motor_control/Python/vision_latency.patch
-```
-
-Do not reapply to the already instrumented local checkout. The controller sets
+`vision_input.py` runs this repository's `software/vision/main.py`. The vision
+code, model and tests are included; install its dependencies as described in
+`software/vision/README.md`. Paths are resolved relative to the repository.
+The latency instrumentation from `Python/vision_latency.patch` is already
+included in `software/vision/uav_tracker/app.py`; do not reapply the patch.
+The controller sets
 `UAV_LATENCY=1` only during measurement. The Vision app emits timestamps and
 camera/model/runtime configuration. Timing is null when disabled. Model hash,
 source hashes, main worktree status, Python/clock identity, reported camera
