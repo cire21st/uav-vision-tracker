@@ -10,7 +10,7 @@ import uuid
 import sys
 
 
-VISION_DIR = Path("C:/comet/uav-tracker-test")
+VISION_DIR = Path(__file__).resolve().parents[3] / "software" / "vision"
 VISION_CAMERA = 1
 
 
@@ -20,8 +20,9 @@ class VisionInput:
         camera=VISION_CAMERA, latency=None,
     ):
         self.project_dir = Path(project_dir)
+        local_python = self.project_dir / ".venv/Scripts/python.exe"
         self.python_path = Path(python_path) if python_path else (
-            self.project_dir / ".venv/Scripts/python.exe"
+            local_python if local_python.exists() else Path(sys.executable)
         )
         self.timeout = timeout
         self.camera = camera

@@ -39,10 +39,11 @@ python firmware/motor_control/Python/control.py
 ```
 
 F1은 키보드, F2는 컨트롤러, F3는 Vision 추적·탐색입니다. F3를 누르면
-`Python/vision_input.py`가 `C:/comet/uav-tracker-test/.venv/Scripts/python.exe`로
-비전의 `main.py`를 실행하고 매 프레임 JSON 출력을 읽습니다. 비전은 `--serial`
+`Python/vision_input.py`가 저장소 안의 `software/vision/main.py`를
+실행하고 매 프레임 JSON 출력을 읽습니다. 비전 폴더의 `.venv`가 있으면 사용하고,
+없으면 제어 프로그램을 실행한 Python을 사용합니다. 비전은 `--serial`
 없이 실행하며 Arduino COM 포트는 `control.py`만 사용합니다.
-카메라는 기본 2번(`--camera 2`)입니다. `vision_input.py`의 `VISION_CAMERA`를
+카메라는 기본 1번(`--camera 1`)입니다. `vision_input.py`의 `VISION_CAMERA`를
 변경하거나 `control.py`에서 `VisionInput(camera=번호)`로 지정할 수 있습니다.
 
 비전 창으로 포커스가 이동해도 AUTO는 계속 동작합니다. F1/F2 전환은 pygame
@@ -51,7 +52,8 @@ F1은 키보드, F2는 컨트롤러, F3는 Vision 추적·탐색입니다. F3를
 비전 창에서 Q로 닫으면 대기하며 F3로 다시 실행할 수 있습니다.
 pygame 창의 Esc 또는 닫기 버튼으로 종료하면 비전 프로세스도 종료합니다.
 
-비전 경로가 다르면 `vision_input.py`의 `VISION_DIR`를 변경합니다. 비전의 실제
+비전 설치는 [software/vision/README.md](../../software/vision/README.md)를 참고하세요.
+비전 경로는 저장소 위치에서 자동으로 계산합니다. 비전의 실제
 영상 크기는 펌웨어의 `VISION_FRAME_WIDTH/HEIGHT`와 맞춰야 합니다(현재 1280×720).
 비전 프로그램과 시리얼 모니터를 별도로 중복 실행하지 않습니다.
 

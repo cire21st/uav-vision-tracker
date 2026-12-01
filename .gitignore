@@ -16,6 +16,7 @@ venv/
 runs/
 outputs/
 *.pt
+!/software/vision/models/best.pt
 *.pth
 *.onnx
 

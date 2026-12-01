@@ -1,7 +1,7 @@
 import serial
 import pygame
 import time
-from vision_input import VisionInput
+from vision_input import VisionInput, VISION_DIR
 import argparse
 from pathlib import Path
 from latency_logger import LatencyLogger
@@ -37,7 +37,7 @@ running = True
 latency = None
 if args.latency_csv:
     latency = LatencyLogger(args.latency_csv, ser, dict(port=args.port, baud=115200, control_hz=20,
-                            scenario=args.scenario, notes=args.notes, vision_dir='C:/comet/uav-tracker-test'))
+                            scenario=args.scenario, notes=args.notes, vision_dir=str(VISION_DIR)))
     ser.write(b'L,1\nT,1\n')
 vision = VisionInput(latency=latency)
 previous_mode = mode
