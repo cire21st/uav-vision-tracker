@@ -1,5 +1,7 @@
 # Motor control firmware
 
+담당자 : 정지혜
+
 Arduino Uno용 PlatformIO 프로젝트입니다. `Core/Src`와 `Core/Inc`를 사용하며,
 `Arduino.h`는 `framework = arduino` 설정에 따라 PlatformIO가 제공합니다.
 
@@ -35,13 +37,12 @@ pio run -d firmware/motor_control -t compiledb
 일반 `uno` 펌웨어가 업로드된 상태에서 저장소 루트에서 실행합니다.
 
 ```powershell
-python firmware/motor_control/Python/control.py
+python -m software.test.program_entry.control
 ```
 
 F1은 키보드, F2는 컨트롤러, F3는 Vision 추적·탐색입니다. F3를 누르면
-`Python/vision_input.py`가 저장소 안의 `software/vision/main.py`를
-실행하고 매 프레임 JSON 출력을 읽습니다. 비전 폴더의 `.venv`가 있으면 사용하고,
-없으면 제어 프로그램을 실행한 Python을 사용합니다. 비전은 `--serial`
+`software/test/program_entry/vision_input.py`가 현재 가상환경의 Python으로
+루트의 `software.vision.main` 모듈을 실행하고 매 프레임 JSON 출력을 읽습니다. 비전은 `--serial`
 없이 실행하며 Arduino COM 포트는 `control.py`만 사용합니다.
 카메라는 기본 1번(`--camera 1`)입니다. `vision_input.py`의 `VISION_CAMERA`를
 변경하거나 `control.py`에서 `VisionInput(camera=번호)`로 지정할 수 있습니다.
@@ -52,8 +53,7 @@ F1은 키보드, F2는 컨트롤러, F3는 Vision 추적·탐색입니다. F3를
 비전 창에서 Q로 닫으면 대기하며 F3로 다시 실행할 수 있습니다.
 pygame 창의 Esc 또는 닫기 버튼으로 종료하면 비전 프로세스도 종료합니다.
 
-비전 설치는 [software/vision/README.md](../../software/vision/README.md)를 참고하세요.
-비전 경로는 저장소 위치에서 자동으로 계산합니다. 비전의 실제
+비전 경로가 다르면 `vision_input.py`의 `VISION_DIR`를 변경합니다. 비전의 실제
 영상 크기는 펌웨어의 `VISION_FRAME_WIDTH/HEIGHT`와 맞춰야 합니다(현재 1280×720).
 비전 프로그램과 시리얼 모니터를 별도로 중복 실행하지 않습니다.
 
@@ -83,6 +83,6 @@ pio run -d firmware/motor_control -e uno -t upload
 
 ## Latency evaluation
 
-See [LATENCY.md](LATENCY.md) for optional CSV recording, measurement definitions,
+See [측정 안내](../../software/test/logger/README.md) for optional CSV recording, measurement definitions,
 RX feedback response trials, statistics and PPT plots. Instrumentation is OFF
 by default; physical exposure-to-motion E2E is not inferred from CAN TX.

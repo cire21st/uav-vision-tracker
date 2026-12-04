@@ -1,8 +1,8 @@
-# UAV Vision
+# UAV Tracker Test
 
-YOLO detection and ByteTrack tracking, imported from
-[uav-tracker-test](https://github.com/cire21st/uav-tracker-test) into this repository's
-`software/vision/` directory, including the model and tests.
+담당자 : 박준우
+
+A small test project that detects UAVs from a webcam and tracks them with ByteTrack.
 
 The application draws a bounding box and center point for each detection. It also prints `cx`, `cy`, `error_x`, and `error_y` relative to the center of the camera frame.
 
@@ -16,24 +16,23 @@ This repository is for testing and learning only. It is not a production or safe
 
 ## Install
 
-```powershell
-git clone https://github.com/cire21st/uav-vision-tracker.git
-cd uav-vision-tracker/software/vision
+아래 명령은 모두 저장소 루트에서 실행합니다. `python -m software.vision.main`은 루트가 현재 폴더여야 모듈을 찾습니다. 가상환경은 루트 `.venv` 하나를 공유합니다.
 
+```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r software/requirements.txt
 ```
 
 ## Run
 
 ```powershell
-.\.venv\Scripts\python.exe main.py
+.\.venv\Scripts\python.exe -m software.vision.main
 ```
 
 Default settings:
 
-- Model: `models/best.pt`
+- Model: `software/vision/models/best.pt`
 - Tracker: ByteTrack
 - Class 0: `quadcopter`
 - Class 1: `fixed-wing`
@@ -44,26 +43,26 @@ Default settings:
 Use another camera:
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --camera 1
+.\.venv\Scripts\python.exe -m software.vision.main --camera 1
 ```
 
 Track quadcopters only:
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --classes 0
+.\.venv\Scripts\python.exe -m software.vision.main --classes 0
 ```
 
 Lower the detection confidence threshold:
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --conf 0.15
+.\.venv\Scripts\python.exe -m software.vision.main --conf 0.15
 ```
 
 Send the target to the Arduino (every frame):
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --serial auto    # find the Arduino automatically
-.\.venv\Scripts\python.exe main.py --serial COM5    # or name the port
+.\.venv\Scripts\python.exe -m software.vision.main --serial auto    # find the Arduino automatically
+.\.venv\Scripts\python.exe -m software.vision.main --serial COM5    # or name the port
 ```
 
 Each frame sends one text line `A,dx,dy,flag` at 115200 baud, the AUTO format of the team firmware (`uav-vision-tracker/firmware/motor_control`):
@@ -77,13 +76,13 @@ The vision app opens the COM port itself, so it cannot run at the same time as a
 Show all options:
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --help
+.\.venv\Scripts\python.exe -m software.vision.main --help
 ```
 
 ## Test
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m unittest discover -s software/vision/tests -v
 ```
 
 The included UAV model is a community model. Its published metrics do not guarantee accuracy with your camera or environment. Model attribution, license, and checksum are documented in [`models/README.md`](models/README.md).

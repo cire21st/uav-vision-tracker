@@ -13,6 +13,7 @@ venv/
 !.env.example
 
 # Generated results and downloaded model weights
+# Test logs are stored in software/test/logger/_logs/ (tracked).
 runs/
 outputs/
 *.pt
