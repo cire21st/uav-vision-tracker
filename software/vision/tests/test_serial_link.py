@@ -1,6 +1,6 @@
 import unittest
 from collections import namedtuple
-from uav_tracker.serial_link import SerialLink, find_arduino_port, resolve_port
+from software.vision.uav_tracker.serial_link import SerialLink, find_arduino_port, resolve_port
 
 Port = namedtuple("Port", "device description vid")
 BT = Port("COM3", "Standard Serial over Bluetooth link", None)

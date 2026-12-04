@@ -3,7 +3,7 @@ import argparse
 import json
 import sys
 import time
-import os
+from pathlib import Path
 
 
 def positive(value):
@@ -20,7 +20,7 @@ def parse_args():
     parser.add_argument("--width", type=positive, default=1280)
     parser.add_argument("--height", type=positive, default=720)
     parser.add_argument("--fps", type=positive, default=30, help="카메라 요청 FPS")
-    parser.add_argument("--model", default="models/best.pt", help="모델 경로 (기본: UAV 전용 models/best.pt)")
+    parser.add_argument("--model", default=str(Path(__file__).resolve().parents[1] / "models" / "best.pt"), help="모델 경로 (기본: software/vision/models/best.pt)")
     parser.add_argument("--mode", choices=["detect", "track"], default="track")
     parser.add_argument("--tracker", choices=["bytetrack.yaml", "botsort.yaml"], default="bytetrack.yaml")
     parser.add_argument("--conf", type=float, default=0.50, help="탐지 신뢰도 임계값 (기본 0.50)")
@@ -41,7 +41,6 @@ def parse_args():
 
 def main():
     args = parse_args()
-    latency = os.environ.get("UAV_LATENCY") == "1"
     # 지연 import: --help는 OpenCV나 torch를 불러오지 않습니다.
     try:
         import cv2
@@ -51,7 +50,7 @@ def main():
         from .geometry import pick_target, to_control_values
         from .serial_link import SerialLink, resolve_port
     except ImportError as exc:
-        print(f"필수 패키지 로드 실패: {exc}\npython -m pip install -r requirements.txt", file=sys.stderr)
+        print(f"필수 패키지 로드 실패: {exc}\npython -m pip install -r software/requirements.txt", file=sys.stderr)
         return 1
 
     camera = None
@@ -62,28 +61,6 @@ def main():
         detector = Detector(args.model, args.mode, args.tracker, args.conf,
                             args.imgsz, args.device, args.classes)
         camera = Camera(args.camera, args.backend, args.width, args.height, args.fps)
-        if latency:
-            import platform
-            import hashlib
-            import importlib.metadata
-            from pathlib import Path
-            packages = {}
-            for name in ('opencv-python', 'torch', 'ultralytics'):
-                try:
-                    packages[name] = importlib.metadata.version(name)
-                except importlib.metadata.PackageNotFoundError:
-                    pass
-            config = dict(event='latency_config', options=vars(args), python=sys.version,
-                          platform=platform.platform(), packages=packages,
-                          clock=vars(time.get_clock_info('perf_counter')), python_version=list(sys.version_info[:3]),
-                          camera_backend=camera.cap.getBackendName(),
-                          actual_width=camera.cap.get(cv2.CAP_PROP_FRAME_WIDTH),
-                          actual_height=camera.cap.get(cv2.CAP_PROP_FRAME_HEIGHT),
-                          reported_fps=camera.cap.get(cv2.CAP_PROP_FPS))
-            model_path = Path(args.model)
-            if model_path.is_file():
-                config['model_sha256'] = hashlib.sha256(model_path.read_bytes()).hexdigest()
-            print(json.dumps(config), flush=True)
         if port:
             link = SerialLink(port, args.baud)
             print(f"시리얼 연결: {port} @ {args.baud}", flush=True)
@@ -94,9 +71,7 @@ def main():
         cv2.namedWindow(window, cv2.WINDOW_NORMAL)
         while True:
             started = time.perf_counter()
-            capture_begin_ns = time.perf_counter_ns() if latency else None
             frame = camera.read()
-            frame_available_ns = time.perf_counter_ns() if latency else None
             height, width = frame.shape[:2]  # 요청 해상도가 아닌 실제 영상 기준
             detections = detector.process(frame)
             frame_number += 1
@@ -114,13 +89,8 @@ def main():
                 objects = [dict(class_id=d.class_id, name=d.name, confidence=d.confidence,
                                 track_id=d.track_id, **d.coordinates(width, height)) for d in detections]
                 # 빈 목록은 현재 검출 없음입니다. 이전 좌표를 재사용하지 않습니다.
-                timing = None
-                if latency:
-                    timing = dict(capture_begin_ns=capture_begin_ns,
-                                  frame_available_ns=frame_available_ns,
-                                  result_ready_ns=time.perf_counter_ns())
                 print(json.dumps(dict(frame=frame_number, width=width, height=height,
-                                      objects=objects, sent=message, timing=timing),
+                                      objects=objects, sent=message),
                                  ensure_ascii=False), flush=True)
             fps = 1 / max(time.perf_counter() - started, 1e-9)
             cv2.imshow(window, draw(frame, detections, fps, args.mode))
