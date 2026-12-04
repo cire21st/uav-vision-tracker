@@ -4,6 +4,13 @@
 
 기존 별도 저장소 [uav-tracker-test](https://github.com/cire21st/uav-tracker-test)의 비전 코드·테스트·모델을 **`software/vision/`에 통합**했습니다.
 
+현재 프로젝트는 다음 오류가 있습니다만, 대부분의 로직이 완성되었으므로 해결하지 않았습니다.
+- 비전 단독 실행 통신 형식 불일치
+- README의 설치, 실행 명령 오래됨
+- PC별 환경 재현성 미검증
+
+지연 측정 등의 로그는 no_shot 브랜치를 참고하세요.
+
 ## 폴더 구조
 
 ```text
