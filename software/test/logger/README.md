@@ -17,8 +17,8 @@ Missing intervals are never replaced with estimates or zeroes.
 
 ### Headless recorder (recommended for dedicated measurement)
 
-Run with the Vision virtual environment, which already contains the model's
-dependencies and pyserial. This script does not import the dashboard, pygame,
+Run from the repository root with the root `.venv`, which already contains the
+model's dependencies and pyserial (`software/requirements.txt`). This script does not import the dashboard, pygame,
 Pillow, plotting code, or a video writer. It opens no preview window.
 
 ```powershell

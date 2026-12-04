@@ -16,7 +16,7 @@ This repository is for testing and learning only. It is not a production or safe
 
 ## Install
 
-아래 명령 예시의 기준 위치는 저장소 루트입니다. 실행 위치를 강제하는 정책은 없으며, 루트 `.venv` 하나를 공유합니다.
+아래 명령은 모두 저장소 루트에서 실행합니다. `python -m software.vision.main`은 루트가 현재 폴더여야 모듈을 찾습니다. 가상환경은 루트 `.venv` 하나를 공유합니다.
 
 ```powershell
 py -3.12 -m venv .venv

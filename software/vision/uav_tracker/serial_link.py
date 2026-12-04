@@ -1,14 +1,12 @@
 """아두이노(motor_control)로 목표 정보를 보내는 시리얼 송신기.
 
-패킷 (115200 baud, 매 프레임): 리틀 엔디언 int16 dx + int16 dy + uint8 flag (5바이트)
+메시지 (글자 한 줄, 115200 baud, 매 프레임):  A,dx,dy,flag + 줄바꿈
   dx: 화면 중앙 기준 가로 픽셀 오차, 정수. 오른쪽 +, 왼쪽 −   (1280×720 기준 약 −640 ~ +640)
   dy: 화면 중앙 기준 세로 픽셀 오차, 정수. 위쪽 +, 아래쪽 −   (약 −360 ~ +360)
   flag: 1 = 드론 탐지, 0 = 못 찾음 (못 찾아도 매 프레임 보내서 하트비트 역할)
 
-정규화하지 않은 픽셀 오차를 바이너리로 보냅니다. 헤더와 줄바꿈은 없습니다.
-수신부도 기존 ASCII 파싱 대신 같은 5바이트 형식을 해석해야 합니다.
+정수 값을 2바이트 바이너리가 아니라 글자(ASCII)로 보냅니다. 조이스틱 메시지(M,x,y)와 같은 방식입니다.
 """
-import struct
 import time
 
 # 아두이노 정품과 흔한 호환보드 USB-시리얼 칩의 USB 제조사 ID(VID)
@@ -58,7 +56,7 @@ def _values(dx, dy, flag):
 
 
 class SerialLink:
-    """아두이노(motor_control)로 5바이트 바이너리 패킷을 직접 보냅니다."""
+    """아두이노(motor_control)로 'A,dx,dy,flag\n' 을 직접 보냅니다."""
 
     def __init__(self, port, baud=115200, boot_wait=2.0):
         import serial  # pyserial. --serial 옵션을 쓸 때만 필요합니다.
@@ -69,12 +67,9 @@ class SerialLink:
         self.ser.reset_input_buffer()
 
     def send(self, dx=0, dy=0, flag=0):
-        values = _values(dx, dy, flag)
-        packet = struct.pack("<hhB", *values)
-        # app.py의 JSON 로그와 호환되도록 반환값은 문자열로 유지합니다.
-        message = "A,{},{},{}".format(*values)
+        message = "A,{},{},{}".format(*_values(dx, dy, flag))
         try:
-            self.ser.write(packet)
+            self.ser.write((message + "\n").encode("ascii"))
         except self._timeout_error:
             pass  # 밀린 데이터는 버립니다. 오래된 좌표보다 다음 프레임이 낫습니다.
         return message

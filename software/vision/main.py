@@ -1,4 +1,4 @@
-"""프로젝트 폴더에서 python main.py로 실행합니다."""
+"""저장소 루트에서 python -m software.vision.main 으로 실행합니다."""
 from software.vision.uav_tracker.app import main
 
 if __name__ == "__main__":

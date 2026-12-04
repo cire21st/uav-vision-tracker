@@ -44,7 +44,7 @@ F1은 키보드, F2는 컨트롤러, F3는 Vision 추적·탐색입니다. F3를
 `software/test/program_entry/vision_input.py`가 현재 가상환경의 Python으로
 루트의 `software.vision.main` 모듈을 실행하고 매 프레임 JSON 출력을 읽습니다. 비전은 `--serial`
 없이 실행하며 Arduino COM 포트는 `control.py`만 사용합니다.
-카메라는 기본 2번(`--camera 2`)입니다. `vision_input.py`의 `VISION_CAMERA`를
+카메라는 기본 1번(`--camera 1`)입니다. `vision_input.py`의 `VISION_CAMERA`를
 변경하거나 `control.py`에서 `VisionInput(camera=번호)`로 지정할 수 있습니다.
 
 비전 창으로 포커스가 이동해도 AUTO는 계속 동작합니다. F1/F2 전환은 pygame
